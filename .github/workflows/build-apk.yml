@@ -36,10 +36,10 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v3-${{ hashFiles('buildozer.spec') }}
-          restore-keys: buildozer-v3-
+          key: buildozer-v4-${{ hashFiles('buildozer.spec') }}
+          restore-keys: buildozer-v4-
 
-      - name: Pregateste Android SDK pentru Buildozer
+      - name: Pregateste Android SDK si NDK
         run: |
           SDK=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p "$SDK/cmdline-tools"
@@ -48,14 +48,17 @@ jobs:
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
             mv /tmp/cmdtools/cmdline-tools "$SDK/cmdline-tools/latest"
           fi
-          # Buildozer cauta sdkmanager in tools/bin: cream un link catre cel modern
-          rm -rf "$SDK/tools"
-          mkdir -p "$SDK/tools"
-          ln -s "$SDK/cmdline-tools/latest/bin" "$SDK/tools/bin"
           SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --sdk_root="$SDK" --licenses > /dev/null || true
-          "$SDKM" --sdk_root="$SDK" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
-          ls "$SDK/build-tools"
+          "$SDKM" --sdk_root="$SDK" "platform-tools" "build-tools;34.0.0" "platforms;android-34" "ndk;25.2.9519653"
+          # wrapper pentru Buildozer (cauta tools/bin/sdkmanager)
+          rm -rf "$SDK/tools"
+          mkdir -p "$SDK/tools/bin"
+          printf '#!/bin/bash\nexec "%s" "$@"\n' "$SDKM" > "$SDK/tools/bin/sdkmanager"
+          chmod +x "$SDK/tools/bin/sdkmanager"
+          # NDK in locul unde il cauta Buildozer
+          ln -sfn "$SDK/ndk/25.2.9519653" "$HOME/.buildozer/android/platform/android-ndk-r25b"
+          ls "$SDK/build-tools" "$SDK/ndk"
 
       - name: Build APK
         run: buildozer -v android debug
